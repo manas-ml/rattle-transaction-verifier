@@ -1,1 +1,3 @@
 bazel-*
+# Records the registry this environment used; regenerate locally.
+MODULE.bazel.lock

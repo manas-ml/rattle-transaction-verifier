@@ -1,8 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
--- DRAFT: not yet checked by AnTT (no Rattle compiler is available yet).
-
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use List, [], ℕ, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌
 from Rattle.core.specs.Lemmas.Auto use auto

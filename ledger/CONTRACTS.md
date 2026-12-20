@@ -1,7 +1,7 @@
 # The ledger's contracts, in plain English
 
-Status: **Draft of stages 1-4, not verified.** No Rattle compiler is available yet, so
-nothing here has been checked.
+Status: **verified.** `bazel build //ledger //ledger/demo` passes, so the Rattle
+compiler and AnTT have checked every clause below. See `../README.md`.
 
 ## Data
 

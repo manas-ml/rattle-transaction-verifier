@@ -1,7 +1,8 @@
 // A small, formally verified money ledger.
 //
-// DRAFT: not yet checked by the Rattle compiler (none is available yet).
 // Every check happens before the first write, which is what makes P4 hold.
+// The proofs are in ../proofs/Lib.antt, and README.md links each property
+// to its clauses.
 
 #![targets("x86_64-linux")]
 

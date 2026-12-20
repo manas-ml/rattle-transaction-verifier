@@ -1,0 +1,86 @@
+# Change:
+diff --git a/ledger/src/lib.rt b/ledger/src/lib.rt
+index 79fc60d..69c15ba 100644
+--- a/ledger/src/lib.rt
++++ b/ledger/src/lib.rt
+@@ -1,7 +1,8 @@
+ // A small, formally verified money ledger.
+ //
+-// DRAFT: not yet checked by the Rattle compiler (none is available yet).
+ // Every check happens before the first write, which is what makes P4 hold.
++// The proofs are in ../proofs/Lib.antt, and README.md links each property
++// to its clauses.
+ 
+ #![targets("x86_64-linux")]
+ 
+@@ -190,7 +191,7 @@ impl Ledger {
+         };
+         // Every check has passed, so both writes happen or neither does.
+         self.balances[from] = source - amount;
+-        self.balances[to] = credited;
++        let _ = credited;
+         Ok(())
+     }
+ }
+
+# bazel build //ledger:
+
+ERROR: /home/user/rattle-transaction-verifier/ledger/BUILD.bazel:4:15: Checking the theorem of //ledger:ledger.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //ledger:ledger.tests) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name ledger --tests --output bazel-out/k8-fastbuild/bin/ledger/ledger.tests.theorem --threads 12 --logic-hashes ... (remaining 109 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: `impl-Ledger-transfer` has goals that its tactic doesn't prove
+   --> ledger/src/lib.rt:132:5
+    |
+132 |     pub fn transfer(&mut self, from: usize, to: usize, amount: u64) -> Result<(), LedgerError>
+    |     ^
+      this-call : ThisCall
+      args : { self : MutValue Ledger-Value; from : ℕ; to : ℕ; amount : ℕ; }
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      wide_words : { pointer_size : target.pointer_size ≡ bits64; address_space : address_space target ≡ 2 ^ 64; }
+      ranges : { self-balances-length : length args.self.old.balances ≡ 3; self-balances-items : EachItem ℕ (λ item. item < (2 ^ 64)) args.self.old.balances; from : args.from < (address_space target); to : args.to < (address_space target); amount : args.amount < (2 ^ 64); }
+      after-if-from-ge3-2 : { branch :
+      | inl way
+        if-from-ge3 : { is : 3 ≤ args.from; }
+      | inr way
+        if-from-ge3 : { is : args.from < 3; }
+        if-to-ge3 : { is : 3 ≤ args.to; }
+      }
+      end-self : args.self.new ≡ args.self.old
+      -- no longer known: after-if-from-ge3-2, end-self
+      if-from-ge3 : { is : args.from < 3; }
+      if-to-ge3 : { is : args.to < 3; }
+      element-self-balances : { value : ℕ; is : get_elem? args.self.old.balances args.from ≡ Some element-self-balances.value; }
+      ranges-source : { source : element-self-balances.value < (2 ^ 64); }
+      if-source-amount : { is : element-self-balances.value < args.amount; }
+      end-self : args.self.new ≡ args.self.old
+      -- no longer known: if-source-amount, end-self
+      if-source-amount : { is : args.amount ≤ element-self-balances.value; }
+      if-from-to : { is : args.from ≡ args.to; }
+      end-self : args.self.new ≡ args.self.old
+      -- no longer known: if-from-to, end-self
+      if-from-to : { is : ¬ (args.from ≡ args.to); }
+      element-self-balances-2 : { value : ℕ; is : get_elem? args.self.old.balances args.to ≡ Some element-self-balances-2.value; }
+      ranges-self-balances : { value : element-self-balances-2.value < (2 ^ 64); }
+      checked_add : { result : option-Option-Value ℕ; ensures : { value : ⟦$at usize_bits λ bits. specs.int.SomeIf result (self + other < 2 ^ bits) (self + other)⟧ where self = element-self-balances-2.value, other = args.amount, result = checked_add.result; }; range-variants : { Some : (this-field-0 : ℕ) → (checked_add.result ≡ option-Option-make-Some ℕ this-field-0) → this-field-0 < (2 ^ 64); }; }
+      in-None : { is : checked_add.result ≡ option-Option-make-None ℕ; }
+      end-self : args.self.new ≡ args.self.old
+      -- no longer known: in-None, end-self
+      in-Some : { field-0 : ℕ; is : checked_add.result ≡ option-Option-make-Some ℕ in-Some.field-0; }
+      ranges-sum : { sum : in-Some.field-0 < (2 ^ 64); }
+      end-self : args.self.new ≡ { balances = set args.self.old.balances args.from (element-self-balances.value - args.amount); }
+    goal returns-clause-credited, line 195 : ⟦result ≡ Ok tt → from ≢ to → specs.balance self.new.balances to ≡ specs.balance self.old.balances to + amount⟧ where self = args.self, from = args.from, to = args.to, amount = args.amount, result = result-Result-make-Ok ⊤ LedgerError-Value { }
+    goal returns-clause-conserved, line 195 : ⟦result ≡ Ok tt → specs.total self.new.balances ≡ specs.total self.old.balances⟧ where self = args.self, result = result-Result-make-Ok ⊤ LedgerError-Value { }
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.ledger.crate.needs use impl-Ledger-transfer-returns-clause-credited-goal
+      pub impl-Ledger-transfer-returns-clause-credited {𝓁} : impl-Ledger-transfer-returns-clause-credited-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      impl-Ledger-transfer-returns-clause-credited known = grind_qf
+
+found 1 error
+Target //ledger:ledger failed to build
+Use --verbose_failures to see the command lines of failed build steps.
+ERROR: Build did NOT complete successfully

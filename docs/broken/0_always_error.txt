@@ -1,0 +1,67 @@
+# Change:
+diff --git a/ledger/src/lib.rt b/ledger/src/lib.rt
+index 79fc60d..bd9d4be 100644
+--- a/ledger/src/lib.rt
++++ b/ledger/src/lib.rt
+@@ -1,7 +1,8 @@
+ // A small, formally verified money ledger.
+ //
+-// DRAFT: not yet checked by the Rattle compiler (none is available yet).
+ // Every check happens before the first write, which is what makes P4 hold.
++// The proofs are in ../proofs/Lib.antt, and README.md links each property
++// to its clauses.
+ 
+ #![targets("x86_64-linux")]
+ 
+@@ -76,14 +77,7 @@ impl Ledger {
+         if id >= ACCOUNTS {
+             return Err(LedgerError::UnknownAccount);
+         }
+-        // `checked_add` returns None instead of wrapping.
+-        match self.balances[id].checked_add(amount) {
+-            Some(sum) => {
+-                self.balances[id] = sum;
+-                Ok(())
+-            }
+-            None => Err(LedgerError::Overflow),
+-        }
++        Err(LedgerError::Overflow)
+     }
+ 
+     /// Takes `amount` cents out of account `id`.
+
+# bazel build //ledger:
+
+ERROR: /home/user/rattle-transaction-verifier/ledger/BUILD.bazel:4:15: Checking the theorem of //ledger:ledger.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //ledger:ledger.tests) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name ledger --tests --output bazel-out/k8-fastbuild/bin/ledger/ledger.tests.theorem --threads 12 --logic-hashes ... (remaining 109 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: `impl-Ledger-deposit` has goals that its tactic doesn't prove
+  --> ledger/src/lib.rt:52:5
+   |
+52 |     pub fn deposit(&mut self, id: usize, amount: u64) -> Result<(), LedgerError>
+   |     ^
+      this-call : ThisCall
+      args : { self : MutValue Ledger-Value; id : ℕ; amount : ℕ; }
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      wide_words : { pointer_size : target.pointer_size ≡ bits64; address_space : address_space target ≡ 2 ^ 64; }
+      ranges : { self-balances-length : length args.self.old.balances ≡ 3; self-balances-items : EachItem ℕ (λ item. item < (2 ^ 64)) args.self.old.balances; id : args.id < (address_space target); amount : args.amount < (2 ^ 64); }
+      if-id-ge3 : { is : 3 ≤ args.id; }
+      end-self : args.self.new ≡ args.self.old
+      -- no longer known: if-id-ge3, end-self
+      if-id-ge3 : { is : args.id < 3; }
+      end-self : args.self.new ≡ args.self.old
+    goal returns-clause-succeeds, line 80 : ⟦id < types.ACCOUNTS → specs.balance self.old.balances id + amount < specs.LIMIT → result ≡ Ok tt⟧ where self = args.self, id = args.id, amount = args.amount, result = result-Result-make-Err ⊤ LedgerError-Value LedgerError-make-Overflow
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.ledger.crate.needs use impl-Ledger-deposit-returns-clause-succeeds-goal
+      pub impl-Ledger-deposit-returns-clause-succeeds {𝓁} : impl-Ledger-deposit-returns-clause-succeeds-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      impl-Ledger-deposit-returns-clause-succeeds known = grind_qf
+
+found 1 error
+Target //ledger:ledger failed to build
+Use --verbose_failures to see the command lines of failed build steps.
+ERROR: Build did NOT complete successfully
