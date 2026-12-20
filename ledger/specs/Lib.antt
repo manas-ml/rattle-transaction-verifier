@@ -1,0 +1,20 @@
+-- The vocabulary that the ledger's contracts are written in.
+-- Nothing here runs: these are mathematical definitions over ℕ,
+-- the unbounded natural numbers, so they can never overflow.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, [], ℕ, ◌+◌, ◌^◌, ◌∷◌
+from native.List use get_or
+
+-- One more than the largest u64 (2^64 - 1). A balance must stay below this.
+abbrev pub LIMIT : ℕ
+LIMIT = 2 ^ 64
+
+-- The balance of account `i`, or 0 if there is no such account.
+abbrev pub balance : List ℕ → ℕ → ℕ
+balance balances i = get_or balances i 0
+
+-- The sum of all balances. It is a ℕ, so it can be larger than any u64.
+abbrev pub total : List ℕ → ℕ
+total [] = 0
+total (b ∷ rest) = b + total rest

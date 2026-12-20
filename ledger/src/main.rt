@@ -1,0 +1,158 @@
+// A small, formally verified money ledger.
+//
+// STAGE 1 DRAFT: types and contracts only. The bodies are `todo!()` and
+// nothing here has been checked by the Rattle compiler yet.
+
+#![targets("x86_64-linux")]
+
+/// How many accounts the ledger has. Accounts are numbered 0, 1 and 2.
+pub const ACCOUNTS: usize = 3;
+
+/// Why an operation failed. Errors are values, never panics.
+#[derive(Clone, Copy)]
+pub enum LedgerError {
+    /// The account number is not below `ACCOUNTS`.
+    UnknownAccount,
+    /// The account holds less than the amount asked for.
+    InsufficientFunds,
+    /// The new balance would not fit in a u64.
+    Overflow,
+}
+
+/// The balance of each account, in whole cents.
+#[derive(Drop)]
+pub struct Ledger {
+    balances: [u64; ACCOUNTS],
+}
+
+impl Ledger {
+    /// A ledger that starts with the given balances.
+    #[total]
+    pub fn new(initial: [u64; ACCOUNTS]) -> Ledger
+        ensures { result.balances ≡ initial }
+    {
+        todo!()
+    }
+
+    /// The balance of account `id`.
+    #[total]
+    pub fn balance(&self, id: usize) -> Result<u64, LedgerError>
+        ensures found { id < types.ACCOUNTS → result ≡ Ok (specs.balance self.now.balances id) }
+        ensures unknown { types.ACCOUNTS ≤ id → result ≡ Err types.UnknownAccount }
+    {
+        todo!()
+    }
+
+    /// Adds `amount` cents to account `id`.
+    #[total]
+    pub fn deposit(&mut self, id: usize, amount: u64) -> Result<(), LedgerError>
+        // When it fails, and with which error.
+        ensures unknown { types.ACCOUNTS ≤ id → result ≡ Err types.UnknownAccount }
+        ensures overflow {
+            id < types.ACCOUNTS → specs.LIMIT ≤ specs.balance self.old.balances id + amount
+              → result ≡ Err types.Overflow
+        }
+        // When it succeeds.
+        ensures succeeds {
+            id < types.ACCOUNTS → specs.balance self.old.balances id + amount < specs.LIMIT
+              → result ≡ Ok tt
+        }
+        // What a success does (P5).
+        ensures credited {
+            result ≡ Ok tt
+              → specs.balance self.new.balances id ≡ specs.balance self.old.balances id + amount
+        }
+        ensures others {
+            result ≡ Ok tt → (j : ℕ) → j ≢ id
+              → specs.balance self.new.balances j ≡ specs.balance self.old.balances j
+        }
+        ensures sum { result ≡ Ok tt → specs.total self.new.balances ≡ specs.total self.old.balances + amount }
+        // What a failure does (P4).
+        ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
+    {
+        todo!()
+    }
+
+    /// Takes `amount` cents out of account `id`.
+    #[total]
+    pub fn withdraw(&mut self, id: usize, amount: u64) -> Result<(), LedgerError>
+        // When it fails, and with which error (P3).
+        ensures unknown { types.ACCOUNTS ≤ id → result ≡ Err types.UnknownAccount }
+        ensures insufficient {
+            id < types.ACCOUNTS → specs.balance self.old.balances id < amount
+              → result ≡ Err types.InsufficientFunds
+        }
+        // When it succeeds.
+        ensures succeeds {
+            id < types.ACCOUNTS → amount ≤ specs.balance self.old.balances id
+              → result ≡ Ok tt
+        }
+        // What a success does (P5). Written with + so that ℕ's
+        // subtraction, which stops at 0, never appears.
+        ensures debited {
+            result ≡ Ok tt
+              → specs.balance self.new.balances id + amount ≡ specs.balance self.old.balances id
+        }
+        ensures others {
+            result ≡ Ok tt → (j : ℕ) → j ≢ id
+              → specs.balance self.new.balances j ≡ specs.balance self.old.balances j
+        }
+        ensures sum { result ≡ Ok tt → specs.total self.new.balances + amount ≡ specs.total self.old.balances }
+        // What a failure does (P4).
+        ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
+    {
+        todo!()
+    }
+
+    /// Moves `amount` cents from account `from` to account `to`.
+    #[total]
+    pub fn transfer(&mut self, from: usize, to: usize, amount: u64) -> Result<(), LedgerError>
+        // When it fails, and with which error. Checked in this order:
+        // unknown account, then insufficient funds, then overflow (P3).
+        ensures unknown {
+            (types.ACCOUNTS ≤ from ⊎ types.ACCOUNTS ≤ to) → result ≡ Err types.UnknownAccount
+        }
+        ensures insufficient {
+            from < types.ACCOUNTS → to < types.ACCOUNTS
+              → specs.balance self.old.balances from < amount
+              → result ≡ Err types.InsufficientFunds
+        }
+        ensures overflow {
+            from < types.ACCOUNTS → to < types.ACCOUNTS
+              → amount ≤ specs.balance self.old.balances from → from ≢ to
+              → specs.LIMIT ≤ specs.balance self.old.balances to + amount
+              → result ≡ Err types.Overflow
+        }
+        // When it succeeds.
+        ensures succeeds {
+            from < types.ACCOUNTS → to < types.ACCOUNTS
+              → amount ≤ specs.balance self.old.balances from
+              → (from ≡ to ⊎ specs.balance self.old.balances to + amount < specs.LIMIT)
+              → result ≡ Ok tt
+        }
+        // What a success does (P2).
+        ensures debited {
+            result ≡ Ok tt → from ≢ to
+              → specs.balance self.new.balances from + amount ≡ specs.balance self.old.balances from
+        }
+        ensures credited {
+            result ≡ Ok tt → from ≢ to
+              → specs.balance self.new.balances to ≡ specs.balance self.old.balances to + amount
+        }
+        ensures others {
+            result ≡ Ok tt → (j : ℕ) → j ≢ from → j ≢ to
+              → specs.balance self.new.balances j ≡ specs.balance self.old.balances j
+        }
+        // The total is unchanged (P1).
+        ensures conserved { result ≡ Ok tt → specs.total self.new.balances ≡ specs.total self.old.balances }
+        // Edge cases: to the same account, or of zero cents, it changes nothing.
+        ensures same_account { from ≡ to → result ≡ Ok tt → self.new ≡ self.old }
+        ensures zero { amount ≡ 0 → result ≡ Ok tt → self.new ≡ self.old }
+        // What a failure does (P4).
+        ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
+    {
+        todo!()
+    }
+}
+
+fn main() {}

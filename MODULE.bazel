@@ -1,0 +1,7 @@
+"""A small verified ledger, built with Rattle's Bazel rules."""
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",  # The Rattle checkout, cloned beside this repository.
+)
