@@ -1,6 +1,6 @@
 # The ledger's contracts, in plain English
 
-Status: **Stage 1 draft, not verified.** No Rattle compiler is available yet, so
+Status: **Draft of stages 1-4, not verified.** No Rattle compiler is available yet, so
 nothing here has been checked.
 
 ## Data

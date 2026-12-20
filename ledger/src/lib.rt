@@ -1,7 +1,7 @@
 // A small, formally verified money ledger.
 //
-// STAGE 1 DRAFT: types and contracts only. The bodies are `todo!()` and
-// nothing here has been checked by the Rattle compiler yet.
+// DRAFT: not yet checked by the Rattle compiler (none is available yet).
+// Every check happens before the first write, which is what makes P4 hold.
 
 #![targets("x86_64-linux")]
 
@@ -31,7 +31,7 @@ impl Ledger {
     pub fn new(initial: [u64; ACCOUNTS]) -> Ledger
         ensures { result.balances ≡ initial }
     {
-        todo!()
+        Ledger { balances: initial }
     }
 
     /// The balance of account `id`.
@@ -40,7 +40,10 @@ impl Ledger {
         ensures found { id < types.ACCOUNTS → result ≡ Ok (specs.balance self.now.balances id) }
         ensures unknown { types.ACCOUNTS ≤ id → result ≡ Err types.UnknownAccount }
     {
-        todo!()
+        if id >= ACCOUNTS {
+            return Err(LedgerError::UnknownAccount);
+        }
+        Ok(self.balances[id])
     }
 
     /// Adds `amount` cents to account `id`.
@@ -70,7 +73,17 @@ impl Ledger {
         // What a failure does (P4).
         ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
     {
-        todo!()
+        if id >= ACCOUNTS {
+            return Err(LedgerError::UnknownAccount);
+        }
+        // `checked_add` returns None instead of wrapping.
+        match self.balances[id].checked_add(amount) {
+            Some(sum) => {
+                self.balances[id] = sum;
+                Ok(())
+            }
+            None => Err(LedgerError::Overflow),
+        }
     }
 
     /// Takes `amount` cents out of account `id`.
@@ -101,7 +114,16 @@ impl Ledger {
         // What a failure does (P4).
         ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
     {
-        todo!()
+        if id >= ACCOUNTS {
+            return Err(LedgerError::UnknownAccount);
+        }
+        let current = self.balances[id];
+        if current < amount {
+            return Err(LedgerError::InsufficientFunds);
+        }
+        // Cannot underflow: the check above shows amount <= current.
+        self.balances[id] = current - amount;
+        Ok(())
     }
 
     /// Moves `amount` cents from account `from` to account `to`.
@@ -151,8 +173,64 @@ impl Ledger {
         // What a failure does (P4).
         ensures unchanged { (error : _) → result ≡ Err error → self.new ≡ self.old }
     {
-        todo!()
+        if from >= ACCOUNTS || to >= ACCOUNTS {
+            return Err(LedgerError::UnknownAccount);
+        }
+        let source = self.balances[from];
+        if source < amount {
+            return Err(LedgerError::InsufficientFunds);
+        }
+        if from == to {
+            // Moving money to the same account changes nothing.
+            return Ok(());
+        }
+        let credited = match self.balances[to].checked_add(amount) {
+            Some(sum) => sum,
+            None => return Err(LedgerError::Overflow),
+        };
+        // Every check has passed, so both writes happen or neither does.
+        self.balances[from] = source - amount;
+        self.balances[to] = credited;
+        Ok(())
     }
 }
 
-fn main() {}
+
+// Tests. A build proves these too (they have no undefined behaviour), and
+// `bazel test :ledger_test` runs them. They check concrete cases; the
+// contracts above are what cover every case.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transfer_moves_money() {
+        let mut ledger = Ledger::new([1_000, 500, 0]);
+        assert!(matches!(ledger.transfer(0, 2, 250), Ok(())));
+        assert!(matches!(ledger.balance(0), Ok(750)));
+        assert!(matches!(ledger.balance(1), Ok(500)));
+        assert!(matches!(ledger.balance(2), Ok(250)));
+    }
+
+    #[test]
+    fn errors_are_values() {
+        let mut ledger = Ledger::new([100, 0, u64::MAX]);
+        assert!(matches!(ledger.balance(3), Err(LedgerError::UnknownAccount)));
+        assert!(matches!(ledger.withdraw(1, 1), Err(LedgerError::InsufficientFunds)));
+        assert!(matches!(ledger.deposit(2, 1), Err(LedgerError::Overflow)));
+        assert!(matches!(ledger.transfer(0, 2, 1), Err(LedgerError::Overflow)));
+        assert!(matches!(ledger.transfer(0, 7, 1), Err(LedgerError::UnknownAccount)));
+        // Nothing changed.
+        assert!(matches!(ledger.balance(0), Ok(100)));
+        assert!(matches!(ledger.balance(2), Ok(u64::MAX)));
+    }
+
+    #[test]
+    fn edge_cases() {
+        let mut ledger = Ledger::new([100, 0, 0]);
+        assert!(matches!(ledger.transfer(0, 0, 60), Ok(())));
+        assert!(matches!(ledger.transfer(1, 2, 0), Ok(())));
+        assert!(matches!(ledger.withdraw(0, 100), Ok(())));
+        assert!(matches!(ledger.balance(0), Ok(0)));
+    }
+}

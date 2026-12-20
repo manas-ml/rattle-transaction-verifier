@@ -1,0 +1,33 @@
+// Runs a fixed scenario on the verified ledger and prints the result.
+// `main` prints, so it is #[unconfined] and has no contract of its own:
+// the guarantees live in the ledger's contracts.
+
+#![targets("x86_64-linux")]
+
+use ledger::{Ledger, LedgerError, ACCOUNTS};
+
+fn describe(result: Result<(), LedgerError>) -> &'static str {
+    match result {
+        Ok(()) => "ok",
+        Err(LedgerError::UnknownAccount) => "error: unknown account",
+        Err(LedgerError::InsufficientFunds) => "error: insufficient funds",
+        Err(LedgerError::Overflow) => "error: overflow",
+    }
+}
+
+#[unconfined]
+fn main() {
+    let mut ledger = Ledger::new([12_050, 3_000, 0]);
+
+    println!("deposit 500 into #2:        {}", describe(ledger.deposit(2, 500)));
+    println!("transfer 2525 from #0 to #1: {}", describe(ledger.transfer(0, 1, 2_525)));
+    println!("withdraw 90000 from #1:     {}", describe(ledger.withdraw(1, 90_000)));
+    println!("transfer 100 from #0 to #7: {}", describe(ledger.transfer(0, 7, 100)));
+    println!("withdraw 25 from #1:        {}", describe(ledger.withdraw(1, 25)));
+
+    for id in 0..ACCOUNTS {
+        if let Ok(cents) = ledger.balance(id) {
+            println!("#{id}: {cents} cents");
+        }
+    }
+}

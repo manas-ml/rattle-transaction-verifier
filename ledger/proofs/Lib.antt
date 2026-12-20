@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+-- DRAFT: not yet checked by AnTT (no Rattle compiler is available yet).
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, [], ℕ, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.ledger.specs use total
+from native.List use elements, get_or, length, lengths, set
+
+-- Writing `v` into slot `i` of a list changes its total by swapping the old
+-- value for `v`. Stated with + on both sides, so ℕ's subtraction never appears.
+-- Tactics do no induction, so this is proved by recursion on the list:
+-- the call `total-set xs i v _` is the induction hypothesis.
+pub total-set : (xs : List ℕ) (i v : ℕ) → i < length xs
+  → total (set xs i v) + get_or xs i 0 ≡ total xs + v
+total-set [] i v bound = absurd omega
+total-set (x ∷ xs) zero v bound = omega
+total-set (x ∷ xs) (suc i) v bound = omega (total-set xs i v (omega bound))
+
+-- The tactic that tries every goal not answered by hand. `elements` and
+-- `lengths` know what `get_or` and `length` give after a `set`.
+pub ruleset default_tactic = (auto, elements, lengths, total-set)

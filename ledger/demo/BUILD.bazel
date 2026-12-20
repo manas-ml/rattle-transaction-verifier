@@ -1,0 +1,10 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# A short program that runs a fixed scenario and prints the balances.
+rattle_binary(
+    name = "demo",
+    deps = [
+        "//ledger",
+        "@rattle//library/std",
+    ],
+)
