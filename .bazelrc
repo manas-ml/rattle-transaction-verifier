@@ -1,0 +1,3 @@
+# Take the options from the Rattle checkout's user.bazelrc, as rattle/tests/outside does.
+# In this environment that file points Bazel at the GitHub copy of the Bazel Central Registry.
+try-import %workspace%/../rattle/rattle/user.bazelrc
